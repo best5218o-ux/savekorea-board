@@ -173,7 +173,7 @@ h2::before{content:"";width:14px;height:2px;background:var(--ink);flex:none}
 .p.c4{background:var(--p4b);color:var(--p4)} .p.c5{background:var(--p5b);color:var(--p5)}
 .p.none{background:transparent;color:var(--ink-3);font-weight:400;border:1px dashed var(--line)}
 .rbtn{font:inherit;font-size:11px;font-weight:700;cursor:pointer;border-radius:999px;padding:3px 10px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:3px;line-height:1.5;border:1px solid transparent}
-.rbtn.go{background:#1d2733;color:#fff}.rbtn.go:hover{background:#000}
+.rbtn.go{background:var(--ink);color:var(--surface)}.rbtn.go:hover{opacity:.85}
 .rbtn.new{background:transparent;color:var(--ink-2);border:1px dashed var(--ink-3)}.rbtn.new:hover{border-style:solid;color:var(--ink)}
 input[type=url]{font:inherit;font-size:12.5px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:5px 9px;min-width:0}
 .claim{font:inherit;font-size:11px;font-weight:600;cursor:pointer;background:var(--gold-bg);color:var(--gold);
@@ -430,8 +430,8 @@ body,body *:not(#opsbox):not(code){font-family:"Pretendard Variable",Pretendard,
 
 /* ---- 요약 벤토 ---- */
 .strip{display:grid;gap:12px;margin:14px 0 18px;grid-template-columns:repeat(8,minmax(0,1fr))}
-.tile.room{cursor:pointer}.tile.room:hover{border-color:var(--ink-3)}.tile.room.on{outline:2px solid #1d2733;outline-offset:-2px}
-.tile.room .bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--surface-2);margin:6px 0 4px}.tile.room .bar i{display:block;height:100%;background:#1d2733}
+.tile.room{cursor:pointer}.tile.room:hover{border-color:var(--ink-3)}.tile.room.on{outline:2px solid var(--ink);outline-offset:-2px}
+.tile.room .bar{display:block!important;height:6px!important;border-radius:99px;overflow:hidden;background:var(--surface-2);margin:6px 0 4px}.tile.room .bar i{display:block;height:6px!important;background:var(--ink)}
 .tile{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
   padding:16px 18px 16px;box-shadow:var(--shadow);transition:transform .18s ease,box-shadow .18s ease;display:flex;flex-direction:column;gap:2px}
 .tile:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(40,30,120,.35)}
