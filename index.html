@@ -7,11 +7,12 @@
 </head>
 <body>
 <div id="gate" hidden style="position:fixed;inset:0;z-index:9999;background:#f4f2ee;display:flex;align-items:center;justify-content:center;padding:16px">
-<style>#gate[hidden]{display:none!important}#gate .gbox{background:#fff;border:1px solid #d9d4ca;border-radius:12px;padding:28px 24px;max-width:340px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.08);font-family:inherit}#gate h1{font-size:20px;margin:0 0 6px}#gate p{margin:0 0 16px;color:#555;font-size:14px}#gate input{width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center;padding:10px;border:1px solid #bbb;border-radius:8px}#gate button{margin-top:12px;width:100%;padding:11px;font-size:15px;border:0;border-radius:8px;background:#1d2733;color:#fff;cursor:pointer}#gatemsg{min-height:1.2em;margin-top:10px;color:#b3261e;font-size:13px}</style>
+<style>#gate[hidden]{display:none!important}#gate .gbox{background:#fff;border:1px solid #d9d4ca;border-radius:12px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.08);font-family:inherit}#gate h1{font-size:20px;margin:0 0 6px}#gate p{margin:0 0 16px;color:#555;font-size:14px}#gate input{width:100%;box-sizing:border-box;font-size:22px;text-align:center;padding:10px;border:1px solid #bbb;border-radius:8px}#gate button{margin-top:12px;width:100%;padding:11px;font-size:15px;border:0;border-radius:8px;background:#1d2733;color:#fff;cursor:pointer}#gatemsg{min-height:1.2em;margin-top:10px;color:#b3261e;font-size:13px}</style>
 <form class="gbox" id="gateform" autocomplete="off">
 <h1>SAVE_KOREA 공모전 관제판</h1>
-<p>팀 암호를 넣어 주세요. 이 기기에서는 한 번만 넣으면 됩니다.</p>
-<input id="gatepass" type="password" inputmode="numeric" aria-label="팀 암호">
+<p>관제판 기록은 비공개 GitHub 저장소에 있습니다. <b>GitHub 토큰</b>을 넣어 주세요. 이 기기에서는 한 번만 넣으면 됩니다.</p>
+<input id="gatepass" type="password" aria-label="GitHub 토큰" placeholder="github_pat_…" style="letter-spacing:0;font-size:14px">
+<p style="font-size:12px;margin:10px 0 0">토큰 만들기: GitHub → Settings → Developer settings → Fine-grained tokens → 저장소 <b>savekorea-board-log</b>·<b>savekorea-board-files</b> 선택 → Contents <b>Read and write</b>. 토큰은 이 브라우저에만 저장됩니다.</p>
 <button type="submit">열기</button>
 <div id="gatemsg" role="alert"></div>
 </form>
@@ -616,7 +617,7 @@ h2::before{content:"";width:10px;height:10px;border-radius:4px;background:linear
 
 <header class="mast">
   <div>
-    <p class="eyebrow">팀 SAVE_KOREA · 2026 공모전 · 링크와 팀 암호를 아는 사람 누구나 함께 고칩니다 · 나중 수정이 최신</p>
+    <p class="eyebrow">팀 SAVE_KOREA · 2026 공모전 · 기록은 GitHub 비공개 저장소 · 토큰이 있는 팀원이 함께 고칩니다 · 나중 수정이 최신</p>
     <h1>공모전 관제판<span>제출 · 1차심사 · 2차심사 · 시상을 담당별로 관제합니다</span></h1>
   </div>
   <div class="clock"><b id="today" class="mono">—</b><span id="nextline">—</span></div>
@@ -816,15 +817,52 @@ function meName(){var p=person(ME);return p?p.name:'누군가';}
 function when(iso){try{var d=new Date(iso);return (d.getMonth()+1)+'-'+String(d.getDate()).padStart(2,'0')+' '+
   String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}catch(e){return '';}}
 
-/* ---------- 저장소 (Supabase) — 링크 + 팀 암호로 누구나 수정 ---------- */
-var SB_URL='https://bbgturlakkmkofnmdqpg.supabase.co', SB_KEY='sb_publishable_vXb77iaZSkWVpNDjcdMp6w_unbQcdNG', BOARD='main';
-var VER=null, ONLINE=false, PASS=null, READY=false;
-function sbHeaders(){return {'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};}
+/* ---------- 저장소 (GitHub 비공개 저장소) — 2026-12-12 Supabase 에서 이전 ---------- */
+var GH='https://api.github.com', DATA_REPO='best5218o-ux/savekorea-board-log', FILES_REPO='best5218o-ux/savekorea-board-files', BOARD='main';
+var VER=null, SHA=null, ETAG=null, ONLINE=false, PASS=null, READY=false;
 function norm(x){x=x||{};x.v=x.v||2;x.people=x.people||[];x.items=x.items||[];x.dec=x.dec||[];x.chk=x.chk||[];x.log=x.log||[];x.cand=x.cand||[];return x;}
-async function rpc(fn,args){
-  var r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:sbHeaders(),cache:'no-store',body:JSON.stringify(args)});
-  if(!r.ok)throw new Error(fn+' '+r.status);
-  return r.json();
+async function gh(method,path,body,accept,extra){
+  var h={'Accept':accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Authorization':'Bearer '+PASS};
+  if(extra)for(var k in extra)h[k]=extra[k];
+  if(body)h['Content-Type']='application/json';
+  return fetch(GH+path,{method:method,headers:h,cache:'no-store',body:body?JSON.stringify(body):undefined});
+}
+function ghErr(r,w){var e=new Error((w||'')+' '+r.status);e.status=r.status;return e;}
+function b64dec(s){var bin=atob(s.replace(/\n/g,''));var u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+function b64enc(u8){var s='',CH=0x8000;for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
+function sortKeys(x){if(Array.isArray(x))return x.map(sortKeys);if(x&&typeof x==='object'){var o={};Object.keys(x).sort().forEach(function(k){o[k]=sortKeys(x[k]);});return o;}return x;}
+async function getBoard(cond){
+  var r=await gh('GET','/repos/'+DATA_REPO+'/contents/board.json?ref=main',null,'application/vnd.github.object+json',(cond&&ETAG)?{'If-None-Match':ETAG}:null);
+  if(r.status===304)return null;
+  if(!r.ok)throw ghErr(r,'board');
+  ETAG=r.headers.get('ETag');var m=await r.json();
+  if(cond&&m.sha===SHA)return null;
+  var b=await gh('GET','/repos/'+DATA_REPO+'/git/blobs/'+m.sha);
+  if(!b.ok)throw ghErr(b,'blob');
+  var bj=await b.json();
+  return {state:JSON.parse(new TextDecoder().decode(b64dec(bj.content))),sha:m.sha};
+}
+async function putBoard(st,msg){
+  var txt=JSON.stringify(sortKeys(st),null,1)+'\n';
+  var r=await gh('PUT','/repos/'+DATA_REPO+'/contents/board.json',{message:String(msg).slice(0,200),content:b64enc(new TextEncoder().encode(txt)),sha:SHA,branch:'main'});
+  if(r.status===409||r.status===422)return {conflict:true};
+  if(r.status===401)return {error:'bad_pass'};
+  if(!r.ok)return {error:r.status};
+  var j=await r.json();SHA=j.content.sha;ETAG=null;return {ok:true};
+}
+function stamp(st){st._ver=(+st._ver||0)+1;st._by=ME?meName():'이름 미선택';st._at=new Date().toISOString();VER=st._ver;}
+/* 최신본을 받아 fn 을 얹어 저장 (충돌이면 다시) — 파일 올리기·지우기처럼 다시 하기 어려운 변경용 */
+async function mutateSave(fn,what){
+  for(var i=0;i<5;i++){
+    var g=await getBoard(false);var st=norm(g.state);SHA=g.sha;fn(st);
+    if(what){st.log.unshift({at:new Date().toISOString(),who:meName(),what:what});st.log=st.log.slice(0,40);}
+    stamp(st);
+    var j=await putBoard(st,'['+meName()+'] '+(what||'관제판 갱신'));
+    if(j.ok){ST=st;render();setStatus();return true;}
+    if(!j.conflict)throw new Error('save '+(j.error||''));
+    await new Promise(function(res){setTimeout(res,800*(i+1));});
+  }
+  throw new Error('conflict');
 }
 function editing(){
   var a=document.activeElement;
@@ -836,12 +874,13 @@ function showGate(msg){
   var i=document.getElementById('gatepass');i.value='';setTimeout(function(){i.focus();},50);
 }
 async function tryPass(p){
-  var j=await rpc('get_board',{p_id:BOARD,p_pass:p});
-  if(!j.ok)return false;
-  PASS=p;try{localStorage.setItem('sk_pass',p);}catch(e){}
+  PASS=p;
+  var g;
+  try{g=await getBoard(false);}catch(e){if(e.status===401||e.status===403||e.status===404){PASS=null;return false;}throw e;}
+  try{localStorage.setItem('sk_gh',p);}catch(e){}
   document.getElementById('gate').hidden=true;
   ONLINE=true;READY=true;
-  if(j.state){ST=norm(j.state);VER=j.ver;}
+  ST=norm(g.state);SHA=g.sha;VER=ST._ver;
   render();setStatus();
   return true;
 }
@@ -851,11 +890,11 @@ async function boot(){
     e.preventDefault();
     var p=document.getElementById('gatepass').value.trim();if(!p)return;
     var btn=f.querySelector('button');btn.disabled=true;document.getElementById('gatemsg').textContent='확인 중…';
-    try{ if(!(await tryPass(p)))showGate('암호가 맞지 않습니다.'); }
-    catch(err){showGate('저장소에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');}
+    try{ if(!(await tryPass(p)))showGate('토큰이 맞지 않거나 저장소 권한이 없습니다.'); }
+    catch(err){showGate('GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');}
     btn.disabled=false;
   });
-  var saved=null;try{saved=localStorage.getItem('sk_pass');}catch(e){}
+  var saved=null;try{saved=localStorage.getItem('sk_gh');}catch(e){}
   if(saved){ try{ if(await tryPass(saved)){startPolling();return;} }catch(e){} }
   showGate('');
   startPolling();
@@ -863,37 +902,40 @@ async function boot(){
 var polling=false;
 function startPolling(){
   if(polling)return;polling=true;
-  setInterval(function(){sync(false);},10000);
+  setInterval(function(){sync(false);},15000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync(false);});
 }
 async function sync(force){
   if(!READY||(!force&&editing()))return;
   try{
-    var j=await rpc('get_board',{p_id:BOARD,p_pass:PASS});
-    if(!j.ok){READY=false;try{localStorage.removeItem('sk_pass');}catch(e){}showGate('암호가 바뀌었습니다. 새 암호를 넣어 주세요.');return;}
+    var g=await getBoard(!force);
     ONLINE=true;
-    if(j.state&&j.ver!==VER){ST=norm(j.state);VER=j.ver;render();}
-  }catch(e){ONLINE=false;}
+    if(g){ST=norm(g.state);SHA=g.sha;VER=ST._ver;render();}
+  }catch(e){
+    if(e.status===401){READY=false;try{localStorage.removeItem('sk_gh');}catch(x){}showGate('토큰이 만료됐거나 취소됐습니다. 새 토큰을 넣어 주세요.');return;}
+    ONLINE=false;
+  }
   setStatus();
 }
 var busy=false,pend=false;
 async function commit(what){
   if(what){ST.log.unshift({at:new Date().toISOString(),who:meName(),what:what});ST.log=ST.log.slice(0,40);}
   render();
-  if(!READY){toast('암호를 넣어야 저장됩니다.');showGate('');return;}
+  if(!READY){toast('GitHub 토큰을 넣어야 저장됩니다.');showGate('');return;}
   if(busy){pend=true;return;}
   busy=true;setStatus();
   do{
     pend=false;
     try{
-      var j=await rpc('save_board',{p_id:BOARD,p_pass:PASS,p_state:ST,p_ver:VER,p_by:(ME?meName():'이름 미선택')});
-      if(j.ok){VER=j.ver;ONLINE=true;}
+      stamp(ST);
+      var j=await putBoard(ST,'['+meName()+'] '+(what||'관제판 갱신'));
+      if(j.ok){ONLINE=true;}
       else if(j.conflict){
-        ST=norm(j.state);VER=j.ver;pend=false;render();
-        toast('다른 사람이 먼저 고쳤습니다('+(j.updated_by||'누군가')+'). 최신본으로 바꿨으니 방금 고친 것을 다시 해 주세요.');
+        var g=await getBoard(false);ST=norm(g.state);SHA=g.sha;VER=ST._ver;pend=false;render();
+        toast('다른 사람이 먼저 고쳤습니다('+(ST._by||'누군가')+'). 최신본으로 바꿨으니 방금 고친 것을 다시 해 주세요.');
         break;
       }
-      else if(j.error==='bad_pass'){READY=false;showGate('암호가 바뀌었습니다. 새 암호를 넣어 주세요.');break;}
+      else if(j.error==='bad_pass'){READY=false;showGate('토큰이 만료됐습니다. 새 토큰을 넣어 주세요.');break;}
       else {toast('저장하지 못했습니다 ('+(j.error||'알 수 없음')+').');break;}
     }catch(e){ONLINE=false;toast('저장하지 못했습니다(인터넷 연결 확인). 다시 시도해 주세요.');break;}
   }while(pend);
@@ -904,14 +946,14 @@ function commitSoon(what){clearTimeout(tmr);tmr=setTimeout(function(){commit(wha
 function setStatus(pending){
   var d=document.getElementById('dot'),t=document.getElementById('statustxt');
   if(pending){d.className='dot';t.textContent='저장소 연결 중…';return;}
-  if(!READY){d.className='dot off';t.textContent='팀 암호를 넣으면 관제판이 열립니다.';return;}
+  if(!READY){d.className='dot off';t.textContent='GitHub 토큰을 넣으면 관제판이 열립니다.';return;}
   if(!ONLINE){d.className='dot off';
     t.innerHTML='저장소에 연결하지 못했습니다 — 지금 보이는 것은 마지막으로 받은 판입니다. <button class="btn sm" id="retryart" style="margin-left:6px">다시 연결</button>';
     var rb=document.getElementById('retryart');
     if(rb)rb.addEventListener('click',function(){setStatus(true);sync(true);});
     return;}
   d.className='dot on';
-  t.textContent=(busy?'저장 중… ':'공유 편집 중 — 링크와 팀 암호를 아는 사람은 누구나 고칠 수 있고, 10초마다 서로의 수정이 반영됩니다.')+
+  t.textContent=(busy?'저장 중… ':'공유 편집 중 — 저장소: GitHub(비공개) · 판 '+(VER||'?')+' · 15초마다 서로의 수정이 반영됩니다.')+
     (ME?' (나: '+meName()+')':' 먼저 오른쪽 위에서 「나는」을 고르세요.');
 }
 
@@ -1411,12 +1453,39 @@ function roomBox(it){
      '<button class="btn sm pri" data-roomsave="1">주소 저장</button>'+(u?'<button class="btn sm" data-roomclr="1">연결 끊기</button>':'')+'</div>';
   return h+'</div>';
 }
-/* ---------- 완성본 파일 (팀 암호로만 올리고 내려받는 비공개 보관함) ---------- */
-var FILES_FN='https://bbgturlakkmkofnmdqpg.supabase.co/functions/v1/board-files';
+/* ---------- 완성본 파일 (GitHub 비공개 저장소 savekorea-board-files) ---------- */
+/* 실물: GitHub 비공개 저장소 savekorea-board-files 의 files/〈건id〉/〈저장이름〉 */
+async function filesCommit(adds,removes,msg){
+  var blobs=[];
+  for(var i=0;i<adds.length;i++){
+    var r=await gh('POST','/repos/'+FILES_REPO+'/git/blobs',{content:adds[i][1],encoding:'base64'});
+    if(!r.ok)throw ghErr(r,'blob');blobs.push([adds[i][0],(await r.json()).sha]);
+  }
+  for(var t=0;t<5;t++){
+    var ref=await (await gh('GET','/repos/'+FILES_REPO+'/git/ref/heads/main')).json();
+    var head=ref.object.sha;
+    var base=(await (await gh('GET','/repos/'+FILES_REPO+'/git/commits/'+head)).json()).tree.sha;
+    var ents=blobs.map(function(b){return {path:b[0],mode:'100644',type:'blob',sha:b[1]};});
+    if(removes.length){
+      var tr=await (await gh('GET','/repos/'+FILES_REPO+'/git/trees/'+base+'?recursive=1')).json();
+      var have={};(tr.tree||[]).forEach(function(x){have[x.path]=1;});
+      removes.forEach(function(p){if(have[p])ents.push({path:p,mode:'100644',type:'blob',sha:null});});
+    }
+    if(!ents.length)return head;
+    var nt=await gh('POST','/repos/'+FILES_REPO+'/git/trees',{base_tree:base,tree:ents});if(!nt.ok)throw ghErr(nt,'tree');
+    var nc=await gh('POST','/repos/'+FILES_REPO+'/git/commits',{message:msg.slice(0,200),tree:(await nt.json()).sha,parents:[head]});if(!nc.ok)throw ghErr(nc,'commit');
+    var cs=(await nc.json()).sha;
+    var up=await gh('PATCH','/repos/'+FILES_REPO+'/git/refs/heads/main',{sha:cs,force:false});
+    if(up.ok)return cs;
+    if(up.status!==422)throw ghErr(up,'ref');
+    await new Promise(function(res){setTimeout(res,800*(t+1));});
+  }
+  throw new Error('files conflict');
+}
 function fsize(n){n=+n||0;return n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';}
 function filesBox(it){
   var fs=it.files||[];
-  var h='<div class="wk fbox"><div class="wkh"><span>완성본 파일</span><em>링크와 팀 암호를 아는 사람만 내려받습니다 · 한 파일 50MB까지</em></div>';
+  var h='<div class="wk fbox"><div class="wkh"><span>완성본 파일</span><em>GitHub 비공개 저장소 · 토큰이 있는 사람만 내려받습니다 · 한 파일 50MB까지</em></div>';
   if(fs.length){
     h+='<ul class="flist">'+fs.map(function(f){
       return '<li'+(f.final?' class="fin"':'')+'><span class="fn">'+(f.final?'<em class="finb">제출본</em>':'')+esc(f.name)+'</span><span class="fm">'+fsize(f.size)+' · '+esc((f.at||'').slice(0,10))+' · '+esc(f.by||'')+(f.note?' · '+esc(f.note):'')+'</span>'+
@@ -1430,20 +1499,24 @@ function upst(t){var e=OVL&&OVL.querySelector('.upst');if(e)e.textContent=t;}
 async function fileUp(id,file,inp){
   if(file.size>50*1024*1024){toast('50MB를 넘는 파일은 올릴 수 없습니다. 구글 드라이브에 두고 링크를 적어 주세요.');inp.value='';return;}
   upst('올리는 중… '+file.name);
-  var fd=new FormData();fd.append('pass',PASS);fd.append('item',id);fd.append('by',ME?meName():'이름 미선택');fd.append('name',file.name);fd.append('file',file);
   try{
-    var r=await fetch(FILES_FN,{method:'POST',body:fd});var j=await r.json();
-    if(!j.ok){upst('');toast(j.error==='bad_pass'?'암호가 맞지 않습니다.':'올리지 못했습니다 ('+(j.error||r.status)+').');return;}
-    toast('올렸습니다 — '+file.name);await sync(true);closeModal();openDetail(id);
-  }catch(e){upst('');toast('올리지 못했습니다(인터넷 연결 확인).');}
+    var buf=new Uint8Array(await file.arrayBuffer());
+    var m=/\.[^.]+$/.exec(file.name);var ext=m?m[0].toLowerCase():'';
+    var rel=id+'/'+Date.now()+'_'+Math.random().toString(16).slice(2,10)+ext;
+    await filesCommit([['files/'+rel,b64enc(buf)]],[],'['+meName()+'] '+id+' 완성본 — '+file.name);
+    var ent={at:new Date().toISOString(),by:ME?meName():'이름 미선택',name:file.name,note:'',path:rel,size:file.size,type:file.type||'application/octet-stream'};
+    await mutateSave(function(st){var it=st.items.find(function(x){return x.id===id;});if(it){(it.files=it.files||[]).unshift(ent);}},id+' 완성본 올림 — '+file.name);
+    toast('올렸습니다 — '+file.name);closeModal();openDetail(id);
+  }catch(e){upst('');toast('올리지 못했습니다 ('+(e.status||e.message||'연결 확인')+').');}
 }
 async function fileGet(path,name,btn){
   btn.disabled=true;
   try{
-    var r=await fetch(FILES_FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'url',pass:PASS,path:path,name:name})});
-    var j=await r.json();
-    if(j.ok){var a=document.createElement('a');a.href=j.url;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
-    else toast('내려받기 링크를 만들지 못했습니다 ('+(j.error||r.status)+').');
+    var r=await gh('GET','/repos/'+FILES_REPO+'/contents/files/'+path.split('/').map(encodeURIComponent).join('/')+'?ref=main',null,'application/vnd.github.raw');
+    if(!r.ok){toast(r.status===404?'보관함에 이 파일이 없습니다 (Supabase 이전 때 원본이 없던 파일).':'내려받지 못했습니다 ('+r.status+').');btn.disabled=false;return;}
+    var bl=await r.blob();var u=URL.createObjectURL(bl);
+    var a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u);},60000);
   }catch(e){toast('내려받지 못했습니다(인터넷 연결 확인).');}
   btn.disabled=false;
 }
@@ -1451,10 +1524,9 @@ async function fileDel(id,path,name,btn){
   if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent='한 번 더 누르면 지웁니다';setTimeout(function(){if(btn.isConnected){btn.dataset.arm='';btn.textContent='지우기';}},4000);return;}
   btn.disabled=true;
   try{
-    var r=await fetch(FILES_FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',pass:PASS,item:id,path:path,name:name,by:ME?meName():'이름 미선택'})});
-    var j=await r.json();
-    if(!j.ok){toast('지우지 못했습니다 ('+(j.error||r.status)+').');btn.disabled=false;return;}
-    toast('지웠습니다 — '+name);await sync(true);closeModal();openDetail(id);
+    await filesCommit([],['files/'+path],'['+meName()+'] '+id+' 완성본 삭제 — '+name);
+    await mutateSave(function(st){var it=st.items.find(function(x){return x.id===id;});if(it)it.files=(it.files||[]).filter(function(f){return f.path!==path;});},id+' 완성본 삭제 — '+name);
+    toast('지웠습니다 — '+name);closeModal();openDetail(id);
   }catch(e){toast('지우지 못했습니다(인터넷 연결 확인).');btn.disabled=false;}
 }
 
