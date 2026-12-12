@@ -819,6 +819,7 @@ function when(iso){try{var d=new Date(iso);return (d.getMonth()+1)+'-'+String(d.
 
 /* ---------- 저장소 (GitHub 비공개 저장소) — 2026-12-12 Supabase 에서 이전 ---------- */
 var GH='https://api.github.com', DATA_REPO='best5218o-ux/savekorea-board-log', FILES_REPO='best5218o-ux/savekorea-board-files', BOARD='main';
+var BOARD_FILE=(new URLSearchParams(location.search).get('b')==='rec')?'rec.json':'board.json';
 var VER=null, SHA=null, ETAG=null, ONLINE=false, PASS=null, READY=false;
 function norm(x){x=x||{};x.v=x.v||2;x.people=x.people||[];x.items=x.items||[];x.dec=x.dec||[];x.chk=x.chk||[];x.log=x.log||[];x.cand=x.cand||[];return x;}
 async function gh(method,path,body,accept,extra){
@@ -832,7 +833,7 @@ function b64dec(s){var bin=atob(s.replace(/\n/g,''));var u=new Uint8Array(bin.le
 function b64enc(u8){var s='',CH=0x8000;for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
 function sortKeys(x){if(Array.isArray(x))return x.map(sortKeys);if(x&&typeof x==='object'){var o={};Object.keys(x).sort().forEach(function(k){o[k]=sortKeys(x[k]);});return o;}return x;}
 async function getBoard(cond){
-  var r=await gh('GET','/repos/'+DATA_REPO+'/contents/board.json?ref=main',null,'application/vnd.github.object+json',(cond&&ETAG)?{'If-None-Match':ETAG}:null);
+  var r=await gh('GET','/repos/'+DATA_REPO+'/contents/'+BOARD_FILE+'?ref=main',null,'application/vnd.github.object+json',(cond&&ETAG)?{'If-None-Match':ETAG}:null);
   if(r.status===304)return null;
   if(!r.ok)throw ghErr(r,'board');
   ETAG=r.headers.get('ETag');var m=await r.json();
@@ -844,7 +845,7 @@ async function getBoard(cond){
 }
 async function putBoard(st,msg){
   var txt=JSON.stringify(sortKeys(st),null,1)+'\n';
-  var r=await gh('PUT','/repos/'+DATA_REPO+'/contents/board.json',{message:String(msg).slice(0,200),content:b64enc(new TextEncoder().encode(txt)),sha:SHA,branch:'main'});
+  var r=await gh('PUT','/repos/'+DATA_REPO+'/contents/'+BOARD_FILE+'',{message:String(msg).slice(0,200),content:b64enc(new TextEncoder().encode(txt)),sha:SHA,branch:'main'});
   if(r.status===409||r.status===422)return {conflict:true};
   if(r.status===401)return {error:'bad_pass'};
   if(!r.ok)return {error:r.status};
