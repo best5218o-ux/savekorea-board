@@ -1677,7 +1677,9 @@ function openEdit(id){
     if(b.dataset.addstage){harvest();d.st.push({k:'1차',d:'',w:'',l:''});paint();return;}
     if(b.dataset.delstage){harvest();d.st.splice(+b.dataset.delstage,1);paint();return;}
     if(b.dataset.del){
-      if(!confirm('“'+d.n+'” 을(를) 삭제합니다. 되돌릴 수 없습니다.'))return;
+      /* 2026-12-17: confirm() 대신 두 번 누르기 — 아티팩트에서 열린 탭은 확인창(confirm)이 막혀 삭제가 안 되던 문제 */
+      if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제됩니다 (되돌릴 수 없음)';
+        setTimeout(function(){if(b.isConnected){b.dataset.armed='';b.textContent='이 공모전 삭제';}},5000);return;}
       ST.items=ST.items.filter(function(x){return x.id!==d.id;});
       closeModal();commit(d.n+' 삭제');return;
     }
@@ -1743,8 +1745,8 @@ document.getElementById('mesel').addEventListener('change',function(){
 });
 function setMe(v){ME=v||null;try{localStorage.setItem('sk_me',ME||'');}catch(e){}renderMe();setStatus();renderStrip();}
 document.getElementById('board').addEventListener('click',function(e){
-  if(e.target.closest('a[data-rgo]')){e.stopPropagation();return;}
-  var rn=e.target.closest('button[data-roomnew]');if(rn){e.stopPropagation();roomNew(rn.dataset.roomnew);return;}
+  var rg=e.target.closest('a[data-rgo]');if(rg){e.stopPropagation();if(SANDBOX){e.preventDefault();sandboxLink(rg.href,'이 건의 작업 방');}return;}
+  var rn=e.target.closest('button[data-roomnew]');if(rn){e.stopPropagation();if(SANDBOX){var _it=(ST.items||[]).filter(function(x){return x.id===rn.dataset.roomnew;})[0];if(_it){copyText(roomPrompt(_it),'시작 프롬프트를 복사했습니다.');}sandboxLink(PROJ_URL,'공모전 프로젝트');return;}roomNew(rn.dataset.roomnew);return;}
   var c=e.target.closest('button[data-claim]');
   if(c){
     e.stopPropagation();
@@ -1774,6 +1776,36 @@ try{var m=localStorage.getItem('sk_me');if(m&&person(m))ME=m;}catch(e){}
 render();setStatus(true);
 boot();
 })();
+
+/* 2026-12-17: 제한된 탭 감지 — Claude 아티팩트(new_관제판 등)에서 열린 탭은 브라우저가 「샌드박스」로 묶어
+   claude.ai 방 열기(ERR_BLOCKED_BY_RESPONSE)·확인창이 막힌다. 감지되면 위에 경고를 띄우고 주소 복사로 안내한다. */
+var SANDBOX=(function(){try{document.domain=document.domain;return false;}catch(e){return /sandbox/i.test(e&&e.message||'');}})();
+var BOARD_URL='https://best5218o-ux.github.io/savekorea-board/'+(location.search.indexOf('b=rec')>=0?'?b=rec':'');
+function copyText(t,okMsg){
+  function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();toast(ok?okMsg:'복사가 막혔습니다 — 주소를 길게 눌러 직접 복사해 주세요.');}
+  try{navigator.clipboard.writeText(t).then(function(){toast(okMsg);},fb);}catch(e){fb();}
+}
+function sandboxLink(u,what){
+  openOvl('<div class="modal" role="dialog" aria-modal="true"><h3>이 탭에서는 '+esc(what)+'을(를) 열 수 없습니다</h3>'+
+   '<p class="mh">이 관제판 탭은 Claude 아티팩트에서 열려 브라우저가 제한을 걸었습니다. 아래 주소를 복사해 <b>새 탭 주소창</b>에 붙여 넣으세요.</p>'+
+   '<div class="fld"><input type="text" readonly value="'+esc(u)+'" id="sbxu" style="width:100%"></div>'+
+   '<div class="mfoot"><button class="btn pri" data-cp="1">주소 복사</button><button class="btn" data-cancel="1">닫기</button></div></div>',
+   function(e){var b=e.target.closest('button');if(!b)return;
+     if(b.dataset.cancel){closeModal();return;}
+     if(b.dataset.cp){copyText(u,'복사했습니다 — 새 탭 주소창에 붙여 넣으세요.');}});
+  setTimeout(function(){var i=document.getElementById('sbxu');if(i){i.focus();i.select();}},50);
+}
+if(SANDBOX){
+  var bar=document.createElement('div');
+  bar.setAttribute('role','alert');
+  bar.style.cssText='position:sticky;top:0;z-index:9999;background:#b3261e;color:#fff;padding:10px 16px;font-weight:700;line-height:1.5';
+  bar.innerHTML='⚠ 이 탭은 Claude 아티팩트(new_관제판)에서 열린 「제한된 탭」이라 <u>방 열기</u>가 막힙니다. '+
+    '이 탭을 닫고, 주소창에 <span style="background:#fff;color:#b3261e;padding:0 6px;border-radius:4px">'+BOARD_URL+'</span> 를 직접 입력하거나 즐겨찾기(Ctrl+D)로 여세요. '+
+    '<button type="button" id="sbxcp" style="margin-left:8px;font:inherit;background:#fff;color:#b3261e;border:0;border-radius:6px;padding:2px 10px;cursor:pointer">주소 복사</button>';
+  document.body.insertBefore(bar,document.body.firstChild);
+  document.getElementById('sbxcp').addEventListener('click',function(){copyText(BOARD_URL,'관제판 주소를 복사했습니다 — 새 탭 주소창에 붙여 넣으세요.');});
+}
 </script></body></html>
 
 </body>
