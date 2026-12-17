@@ -859,7 +859,7 @@ async function mutateSave(fn,what){
     if(what){st.log.unshift({at:new Date().toISOString(),who:meName(),what:what});st.log=st.log.slice(0,40);}
     stamp(st);
     var j=await putBoard(st,'['+meName()+'] '+(what||'관제판 갱신'));
-    if(j.ok){ST=st;render();setStatus();return true;}
+    if(j.ok){ST=st;snap(ST);render();setStatus();return true;}
     if(!j.conflict)throw new Error('save '+(j.error||''));
     await new Promise(function(res){setTimeout(res,800*(i+1));});
   }
@@ -881,7 +881,7 @@ async function tryPass(p){
   try{localStorage.setItem('sk_gh',p);}catch(e){}
   document.getElementById('gate').hidden=true;
   ONLINE=true;READY=true;
-  ST=norm(g.state);SHA=g.sha;VER=ST._ver;
+  ST=norm(g.state);SHA=g.sha;VER=ST._ver;snap(ST);
   render();setStatus();
   return true;
 }
@@ -911,7 +911,7 @@ async function sync(force){
   try{
     var g=await getBoard(!force);
     ONLINE=true;
-    if(g){ST=norm(g.state);SHA=g.sha;VER=ST._ver;render();}
+    if(g){ST=norm(g.state);SHA=g.sha;VER=ST._ver;snap(ST);render();}
   }catch(e){
     if(e.status===401){READY=false;try{localStorage.removeItem('sk_gh');}catch(x){}showGate('토큰이 만료됐거나 취소됐습니다. 새 토큰을 넣어 주세요.');return;}
     ONLINE=false;
@@ -919,21 +919,61 @@ async function sync(force){
   setStatus();
 }
 var busy=false,pend=false;
+/* 2026-12-17: 3-way 병합 — 저장이 부딪혀도 내가 고친 것을 최신본 위에 얹는다 (삭제·수정·체크가 사라지던 문제) */
+var BASE=null;
+function snap(st){try{BASE=JSON.parse(JSON.stringify(st));}catch(e){BASE=null;}}
+function jeq(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function isObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+function idArr(a){return Array.isArray(a)&&a.length>0&&a.every(function(x){return isObj(x)&&x.id!=null;});}
+function merge3(base,mine,theirs){
+  if(jeq(mine,base))return theirs;
+  if(jeq(theirs,base))return mine;
+  if(Array.isArray(mine)&&Array.isArray(theirs)&&(idArr(mine)||idArr(base))&&(idArr(theirs)||!theirs.length)){
+    var b=Array.isArray(base)?base:[],bm={},mm={},seen={},out=[];
+    b.forEach(function(x){bm[x.id]=x;});mine.forEach(function(x){mm[x.id]=x;});
+    theirs.forEach(function(t){
+      if(bm[t.id]&&!mm[t.id])return;
+      var m=mm[t.id];out.push(m?merge3(bm[t.id],m,t):t);seen[t.id]=1;});
+    mine.forEach(function(m){if(!seen[m.id]&&!bm[m.id])out.push(m);});
+    return out;
+  }
+  if(isObj(mine)&&isObj(theirs)){
+    var bb=isObj(base)?base:{},o={},ks={};
+    [bb,mine,theirs].forEach(function(x){Object.keys(x).forEach(function(k){ks[k]=1;});});
+    Object.keys(ks).forEach(function(k){var r=merge3(bb[k],mine[k],theirs[k]);if(r!==undefined)o[k]=r;});
+    return o;
+  }
+  return mine;
+}
+function mergeState(base,mine,theirs){
+  var bl={};((base&&base.log)||[]).forEach(function(x){bl[JSON.stringify(x)]=1;});
+  var myNew=(mine.log||[]).filter(function(x){return !bl[JSON.stringify(x)];});
+  var m=merge3(base,mine,theirs);
+  m.log=myNew.concat((theirs.log||[]).filter(function(x){return myNew.every(function(y){return JSON.stringify(y)!==JSON.stringify(x);});})).slice(0,40);
+  m._ver=theirs._ver;m._by=theirs._by;m._at=theirs._at;
+  return m;
+}
 async function commit(what){
   if(what){ST.log.unshift({at:new Date().toISOString(),who:meName(),what:what});ST.log=ST.log.slice(0,40);}
   render();
   if(!READY){toast('GitHub 토큰을 넣어야 저장됩니다.');showGate('');return;}
   if(busy){pend=true;return;}
-  busy=true;setStatus();
+  busy=true;setStatus();var cf=0;
   do{
     pend=false;
     try{
       stamp(ST);
       var j=await putBoard(ST,'['+meName()+'] '+(what||'관제판 갱신'));
-      if(j.ok){ONLINE=true;}
+      if(j.ok){ONLINE=true;cf=0;snap(ST);}
       else if(j.conflict){
-        var g=await getBoard(false);ST=norm(g.state);SHA=g.sha;VER=ST._ver;pend=false;render();
-        toast('다른 사람이 먼저 고쳤습니다('+(ST._by||'누군가')+'). 최신본으로 바꿨으니 방금 고친 것을 다시 해 주세요.');
+        if(BASE&&(cf=(cf||0)+1)<=6){
+          var g=await getBoard(false);var th=norm(g.state);
+          ST=norm(mergeState(BASE,ST,th));SHA=g.sha;snap(th);VER=ST._ver;render();
+          await new Promise(function(res){setTimeout(res,400*cf);});
+          pend=true;continue;
+        }
+        var g2=await getBoard(false);ST=norm(g2.state);SHA=g2.sha;VER=ST._ver;snap(ST);pend=false;render();
+        toast('다른 곳에서 계속 저장 중이라 저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
         break;
       }
       else if(j.error==='bad_pass'){READY=false;showGate('토큰이 만료됐습니다. 새 토큰을 넣어 주세요.');break;}
