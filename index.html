@@ -1040,21 +1040,33 @@ document.addEventListener('click',function(e){
   if(t.id==='candpast'){CANDSHOW=!CANDSHOW;renderCand();return;}
   if(t.id==='recpast'){RECSHOW=!RECSHOW;renderRec();return;}
   var c;
-  if(t.dataset.cadd&&(c=candById(t.dataset.cadd))){
-    var it=JSON.parse(JSON.stringify(c.item||{}));
-    it.id=it.id||c.id; var base=it.id,k=2; while(item(it.id)){it.id=base+k;k++;}
-    it.n=it.n||c.n; it.hold=0; it.done=0; it.added=todayStr(); it.st=it.st||[]; it.links=it.links||(c.link?[{t:'공고 원문',u:c.link}]:[]);
-    it.prog=it.prog||0; it.pstat=it.pstat||'착수 전'; it.work=it.work||'';
-    it.ord=it.ord||(ST.items.reduce(function(m,x){return Math.max(m,+x.ord||0);},0)+10);
-    ST.items.push(it); c.status='added'; c.decided=todayStr(); c.decided_by=ME?meName():'';
-    commit('후보 「'+c.n+'」 관제판에 추가');
-  } else if(t.dataset.cno&&(c=candById(t.dataset.cno))){
-    c.status='rejected'; c.decided=todayStr(); c.decided_by=ME?meName():'';
-    commit('후보 「'+c.n+'」 안 함');
-  } else if(t.dataset.cback&&(c=candById(t.dataset.cback))){
-    c.status='new'; delete c.decided; delete c.decided_by;
-    commit('후보 「'+c.n+'」 다시 후보로');
-  }
+  /* 2026-12-17: 후보 추가/안 함/다시 후보는 최신본을 받아 그 위에 얹어 저장한다(mutateSave).
+     크롬 확장(공고 수집)이 몇 분마다 저장해도 누른 것이 사라지지 않는다. */
+  var cid=t.dataset.cadd||t.dataset.cno||t.dataset.cback; if(!cid||!candById(cid))return;
+  var act=t.dataset.cadd?'add':(t.dataset.cno?'no':'back');
+  var who=ME?meName():'', today=todayStr(), cname=candById(cid).n;
+  var what=act==='add'?'후보 「'+cname+'」 관제판에 추가':(act==='no'?'후보 「'+cname+'」 안 함':'후보 「'+cname+'」 다시 후보로');
+  t.disabled=true; busy=true; setStatus();
+  mutateSave(function(st){
+    var c=null;(st.cand||[]).forEach(function(x){if(x.id===cid)c=x;});
+    if(!c)return;
+    if(act==='add'){
+      if(c.status==='added')return;
+      var it=JSON.parse(JSON.stringify(c.item||{}));
+      it.id=it.id||c.id; var base=it.id,k=2;
+      var has=function(id){return (st.items||[]).some(function(x){return x.id===id;});};
+      while(has(it.id)){it.id=base+k;k++;}
+      it.n=it.n||c.n; it.hold=0; it.done=0; it.added=today; it.st=it.st||[]; it.links=it.links||(c.link?[{t:'공고 원문',u:c.link}]:[]);
+      it.prog=it.prog||0; it.pstat=it.pstat||'착수 전'; it.work=it.work||'';
+      it.ord=it.ord||((st.items||[]).reduce(function(m,x){return Math.max(m,+x.ord||0);},0)+10);
+      st.items.push(it); c.status='added'; c.decided=today; c.decided_by=who;
+    } else if(act==='no'){
+      c.status='rejected'; c.decided=today; c.decided_by=who;
+    } else {
+      c.status='new'; delete c.decided; delete c.decided_by;
+    }
+  },what).then(function(){busy=false;setStatus();toast(what+' — 저장됨');})
+   .catch(function(e){busy=false;setStatus();t.disabled=false;toast('저장하지 못했습니다('+(e&&e.message||'')+'). 다시 눌러 주세요.');});
 });
 
 /* ---------- derived ---------- */
